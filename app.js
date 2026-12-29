@@ -78,6 +78,8 @@ function render() {
   paintBranch();
   $("edit").textContent = editing ? "Done editing" : "Edit list";
   $("search").hidden = $("cols").hidden = editing;
+  $("add").hidden = !editing;
+  document.body.classList.toggle("editing", editing);
   $("list").replaceChildren();
   if (editing) return renderEditor();
   for (const g of db.catalog.Kitchen) {
@@ -95,41 +97,106 @@ function paintBranch() {
   $("branch").value = db.branch || "";
 }
 
-const commit = () => { save(); render(); };
 const button = (text, onclick, label = text) => { const b = el("button", { textContent: text, onclick }); b.setAttribute("aria-label", label); return b; };
-function nameInput(obj, label) {
-  const input = el("input", { value: obj.name });
-  input.setAttribute("aria-label", label);
-  input.onchange = () => { obj.name = input.value.trim() || obj.name; input.value = obj.name; save(); };
-  return input;
+const NEW = "+new"; // dropdown value for "Add new category"
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const newId = () => "Kitchen|" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// Fills a category dropdown and keeps the wanted choice if it still exists.
+function paintCats(select, input, want = select.value) {
+  const names = db.catalog.Kitchen.map(g => g.name);
+  select.replaceChildren(...names.map(n => el("option", { value: n, textContent: n })), el("option", { value: NEW, textContent: "+ Add new category…" }));
+  select.value = want === NEW || names.includes(want) ? want : names[0] ?? NEW;
+  input.hidden = !(input.required = select.value === NEW);
 }
-function renderEditor() {
-  const groups = db.catalog.Kitchen;
-  for (const g of groups) {
-    $("list").append(el("div", { className: "edit group" }, nameInput(g, "Category name"),
-      button("Delete", () => {
-        if (!confirm(`Delete "${g.name}" and its ${g.items.length} items?`)) return;
-        groups.splice(groups.indexOf(g), 1); commit();
-      }, "Delete category " + g.name)));
-    for (const item of g.items) {
-      const move = el("select", {}, ...groups.map((x, i) => el("option", { value: i, textContent: x.name, selected: x === g })));
-      move.setAttribute("aria-label", "Move " + item.name + " to category");
-      move.onchange = () => { g.items.splice(g.items.indexOf(item), 1); groups[move.value].items.push(item); commit(); };
-      $("list").append(el("div", { className: "edit" }, nameInput(item, "Item name"), move,
-        button("✕", () => {
-          if (!confirm(`Delete "${item.name}"?`)) return;
-          g.items.splice(g.items.indexOf(item), 1); commit();
-        }, "Delete " + item.name)));
-    }
-    $("list").append(button("Add item", () => {
-      const name = prompt("Item name")?.trim();
-      if (name) { g.items.push({ id: "Kitchen|" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name }); commit(); }
-    }));
+// Returns the chosen category, creating it if needed (an existing name is reused).
+function pickCat(select, input) {
+  const groups = db.catalog.Kitchen, name = select.value === NEW ? input.value.trim() : select.value;
+  if (!name) return;
+  let g = groups.find(x => same(x.name, name));
+  if (!g) groups.push(g = { name, v: 3, items: [] });
+  return g;
+}
+for (const [select, input] of [["addCat", "addNew"], ["popCat", "popNew"]])
+  $(select).onchange = () => { paintCats($(select), $(input)); if ($(select).value === NEW) $(input).focus(); };
+
+$("add").onsubmit = ev => {
+  ev.preventDefault();
+  const name = $("addName").value.trim();
+  if (!name || ($("addCat").value === NEW && !$("addNew").value.trim())) return;
+  const g = pickCat($("addCat"), $("addNew"));
+  if (g.items.some(i => same(i.name, name))) return $("added").textContent = `"${name}" is already in ${g.name}.`;
+  g.items.push({ id: newId(), name });
+  save();
+  $("addName").value = $("addNew").value = "";
+  paintCats($("addCat"), $("addNew"), g.name);
+  render();
+  $("added").textContent = `Added "${name}" to ${g.name}.`;
+  $("addName").focus();
+};
+
+// The pop-up edits an item (by id) or a category (by name). They are looked up again on save, in case sync changed the list.
+let target;
+const findItem = id => {
+  for (const g of db.catalog.Kitchen) { const item = g.items.find(i => i.id === id); if (item) return { g, item }; }
+};
+function openPop(next, name, category) {
+  target = next;
+  const isItem = !!next.id;
+  $("popTitle").textContent = isItem ? "Edit item" : "Edit category";
+  $("popName").value = name;
+  $("popCatBox").hidden = !isItem;
+  $("popNew").value = "";
+  if (isItem) paintCats($("popCat"), $("popNew"), category);
+  else $("popNew").hidden = !($("popNew").required = false);
+  $("pop").showModal();
+}
+const closePop = () => { $("pop").close(); render(); };
+$("popCancel").onclick = () => $("pop").close();
+$("popForm").onsubmit = ev => {
+  ev.preventDefault();
+  const name = $("popName").value.trim(), groups = db.catalog.Kitchen;
+  if (!name) return;
+  if (target.id) {
+    const found = findItem(target.id);
+    if (!found) return closePop();
+    if ($("popCat").value === NEW && !$("popNew").value.trim()) return;
+    const to = pickCat($("popCat"), $("popNew"));
+    found.item.name = name;
+    if (to !== found.g) { found.g.items.splice(found.g.items.indexOf(found.item), 1); to.items.push(found.item); }
+  } else {
+    const g = groups.find(x => x.name === target.category);
+    if (!g) return closePop();
+    if (groups.some(x => x !== g && same(x.name, name))) return alert("That category already exists.");
+    g.name = name;
   }
-  $("list").append(button("Add category", () => {
-    const name = prompt("Category name")?.trim();
-    if (name) { groups.push({ name, items: [] }); commit(); }
-  }));
+  save(); closePop();
+};
+$("popDelete").onclick = () => {
+  const groups = db.catalog.Kitchen;
+  if (target.id) {
+    const found = findItem(target.id);
+    if (found) {
+      if (!confirm(`Delete "${found.item.name}"?`)) return;
+      found.g.items.splice(found.g.items.indexOf(found.item), 1); save();
+    }
+  } else {
+    const g = groups.find(x => x.name === target.category);
+    if (g) {
+      if (!confirm(`Delete "${g.name}" and its ${g.items.length} items?`)) return;
+      groups.splice(groups.indexOf(g), 1); save();
+    }
+  }
+  closePop();
+};
+
+// Edit mode is a plain list: tap a name to change it.
+function renderEditor() {
+  paintCats($("addCat"), $("addNew"));
+  for (const g of db.catalog.Kitchen) {
+    $("list").append(el("h2", {}, button(g.name, () => openPop({ category: g.name }, g.name), "Edit category " + g.name)));
+    for (const item of g.items)
+      $("list").append(el("div", { className: "edit" }, button(item.name, () => openPop({ id: item.id }, item.name, g.name), "Edit " + item.name)));
+  }
 }
 
 function row(name, key, date) {
@@ -248,7 +315,7 @@ $("open").onchange = async ev => {
     for (const { id, name, category, ...e } of r.items) {
       if (!groups.some(g => g.items.some(i => i.id === id))) {
         let g = groups.find(x => x.name === category);
-        if (!g) groups.push(g = { name: category, items: [] });
+        if (!g) groups.push(g = { name: category, v: 3, items: [] });
         g.items.push({ id, name });
       }
       day.items[id] = JSON.parse(JSON.stringify(e));
@@ -269,7 +336,7 @@ $("restore").onchange = async ev => {
   } catch { alert("That is not an inventory backup file."); }
   finally { ev.target.value = ""; }
 };
-$("edit").onclick = () => { editing = !editing; render(); scrollTo(0, 0); };
+$("edit").onclick = () => { editing = !editing; $("added").textContent = ""; render(); scrollTo(0, 0); };
 $("date").value = today();
 $("date").onchange = () => { $("date").value ||= today(); render(); };
 $("search").oninput = render;

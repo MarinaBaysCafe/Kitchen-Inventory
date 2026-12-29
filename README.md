@@ -18,7 +18,7 @@ To send one day to another user, use **Share record (JSON)**; they use **Open sh
 3. Firestore Database > Rules: ADD the block in `firestore-rules-snippet.txt` inside your existing rules. Do not replace them, other apps use them.
 
 ## Edit items
-Tap **Edit list** (top) to add, rename, move or delete items and categories. Changes are saved on this device and included in backups. `items.js` is only the starting list.
+Tap **Edit list**. Add items with the form at the top (the category dropdown includes **+ Add new category…**). Tap an item or category to rename, move or delete it, then tap **Done editing**. Changes are saved on this device and included in backups. `items.js` is only the starting list.
 
 ## Branch and theme
 Pick a branch from the dropdown (**+ Add branch…** creates one). It labels the PDF, CSV and shared records; all branches share one set of counts. The theme (System default, Light, Dark) is remembered on each device.

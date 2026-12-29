@@ -30,10 +30,25 @@ footer{margin-top:20px}
 summary{cursor:pointer;padding:10px 0;font-weight:700}
 .files{display:flex;flex-wrap:wrap;gap:8px}
 [hidden]{display:none!important}
-.edit{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:5px;padding:3px 0}
-.edit.group{grid-template-columns:minmax(0,1fr) auto;margin-top:16px}
-.group input{background:var(--tan);color:#24140f;font-weight:700}
 select{font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:8px;min-width:0}
-main>button{margin-top:6px}
+body.editing header,body.editing footer{display:none}
+#add{display:grid;gap:6px;padding:8px 0}
+#add select,#pop select{padding:8px;font-size:16px;width:100%}
+#addName,#addNew,#popName,#popNew{font-size:16px}
+#added{margin:0;font-size:.85rem}
+#added:empty{display:none}
+button.primary{background:var(--navy);border-color:var(--navy);color:var(--cream);font-weight:700}
+h2 button,.edit button{display:flex;justify-content:space-between;width:100%;text-align:left;border:0;background:none}
+h2 button{color:inherit;font-weight:700;padding:2px 0}
+.edit{border-bottom:1px solid var(--line)}
+.edit button{padding:11px 6px;border-radius:0}
+h2 button::after,.edit button::after{content:"Edit";font-weight:400;font-size:.8rem;opacity:.7;margin-left:8px}
+dialog{width:min(360px,calc(100% - 24px));background:var(--card);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:16px}
+dialog::backdrop{background:#0008}
+#popForm{display:grid;gap:10px}
+#popForm h3{margin:0}
+#popForm label{display:grid;gap:4px}
+.actions{display:flex;gap:6px;justify-content:flex-end}
+#popDelete{margin-right:auto;color:var(--bad)}
 :root[data-theme="light"]{color-scheme:light}
 :root[data-theme="dark"]{color-scheme:dark}
