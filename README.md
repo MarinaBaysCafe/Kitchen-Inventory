@@ -20,5 +20,8 @@ To send one day to another user, use **Share record (JSON)**; they use **Open sh
 ## Edit items
 Tap **Edit list** (top) to add, rename, move or delete items and categories. Changes are saved on this device and included in backups. `items.js` is only the starting list.
 
+## Branch and theme
+Pick a branch from the dropdown (**+ Add branch…** creates one). It labels the PDF, CSV and shared records; all branches share one set of counts. The theme (System default, Light, Dark) is remembered on each device.
+
 ## PDF
 **Save as PDF** downloads the whole inventory for the selected date on one Letter page, in two columns.

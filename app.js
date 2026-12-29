@@ -1,11 +1,27 @@
 const BASE = "cafe-inventory-v1", $ = id => document.getElementById(id);
 let KEY = BASE, db, canSave = true, editing = false;
-const defaults = () => Object.fromEntries(Object.entries(ITEMS).map(([a, groups]) => [a,
-  Object.entries(groups).map(([name, names]) => ({ name, items: names.map(n => ({ id: a + "|" + n, name: n })) }))]));
+const defaults = () => ({ Kitchen: Object.entries(ITEMS.Kitchen).map(([name, names]) => ({ name, v: 3, items: names.map(entry => {
+  const [n, key = n] = entry.split("~");
+  return { id: "Kitchen|" + key, name: n };
+}) })) });
 const valid = d => d && typeof d.days === "object" && d.days !== null &&
   (!d.catalog || Array.isArray(d.catalog.Kitchen) && Object.values(d.catalog).every(c => Array.isArray(c) && c.every(g => Array.isArray(g.items))));
-// One inventory: folds the old Stockroom list into Kitchen. Item ids stay the same, so saved counts are kept.
-const merge = c => ({ Kitchen: Object.values(c).flat() });
+// Moves a saved list into the current categories, keeping renames, added items and deletions.
+function regroup(old) {
+  const home = new Map(defaults().Kitchen.flatMap(g => g.items.map(i => [i.id, { group: g.name, name: i.name }])));
+  const groups = defaults().Kitchen.map(g => ({ ...g, items: [] }));
+  const previous = ["Kitchen", "Production", "Comis / Chiller", "Gulay"];
+  for (const g of old) for (const item of g.items) {
+    const known = home.get(item.id), target = known?.group || (previous.includes(g.name) ? "Other" : g.name);
+    let into = groups.find(x => x.name === target);
+    if (!into) groups.push(into = { name: target, v: 3, items: [] });
+    // Only an untouched name takes the new "(production)" label.
+    into.items.push(known && known.name === item.name + " (production)" ? { ...item, name: known.name } : item);
+  }
+  groups.forEach(g => g.items.sort((a, b) => a.name.localeCompare(b.name)));
+  return { Kitchen: groups.filter(g => g.items.length) };
+}
+const merge = c => c.Kitchen?.some(g => g.v === 3) ? c : c.Kitchen?.some(g => g.v === 2) ? regroup(c.Kitchen) : defaults();
 // Loads the records kept under one key (one per signed-in user, plus the signed-out one).
 function load(key) {
   KEY = key; db = { days: {} }; canSave = true;
@@ -59,7 +75,7 @@ function el(tag, props = {}, ...kids) {
 function render() {
   const date = $("date").value, q = editing ? "" : $("search").value.toLowerCase();
   $("who").value = db.days[date]?.who || "";
-  $("branch").value = db.branch || "";
+  paintBranch();
   $("edit").textContent = editing ? "Done editing" : "Edit list";
   $("search").hidden = $("cols").hidden = editing;
   $("list").replaceChildren();
@@ -69,6 +85,14 @@ function render() {
     if (shown.length) $("list").append(el("h2", { textContent: g.name }), ...shown.map(i => row(i.name, i.id, date)));
   }
   if (!$("list").children.length) $("list").textContent = q ? "No items match your search." : "No items yet. Tap Edit list to add some.";
+}
+
+const branches = () => [...new Set([...(db.branches || []), db.branch].filter(Boolean))];
+function paintBranch() {
+  const option = (value, text = value) => el("option", { value, textContent: text });
+  $("branch").replaceChildren(option("", "Select branch"), ...branches().map(b => option(b)), option("+add", "+ Add branch…"),
+    ...(db.branch ? [option("-remove", "− Remove this branch")] : []));
+  $("branch").value = db.branch || "";
 }
 
 const commit = () => { save(); render(); };
@@ -250,5 +274,21 @@ $("date").value = today();
 $("date").onchange = () => { $("date").value ||= today(); render(); };
 $("search").oninput = render;
 $("who").oninput = () => { const d = $("date").value; (db.days[d] ||= { items: {} }).who = $("who").value; save(d); };
-$("branch").oninput = () => { db.branch = $("branch").value; save(); };
+$("branch").onchange = () => {
+  const choice = $("branch").value, list = branches();
+  if (choice === "+add") {
+    const name = prompt("Branch name")?.trim().slice(0, 60);
+    if (name && !["+add", "-remove"].includes(name)) { db.branches = [...new Set([...list, name])]; db.branch = name; save(); }
+  } else if (choice === "-remove") {
+    if (confirm(`Remove "${db.branch}" from the branch list?`)) { db.branches = list.filter(b => b !== db.branch); db.branch = ""; save(); }
+  } else { db.branches = list; db.branch = choice; save(); }
+  paintBranch();
+};
+// Theme is a per-device choice; empty means follow the system.
+const setTheme = t => { document.documentElement.dataset.theme = t; $("theme").value = t; };
+try { setTheme(localStorage.getItem("kitchen-theme") || ""); } catch { setTheme(""); }
+$("theme").onchange = () => {
+  const t = $("theme").value; setTheme(t);
+  try { localStorage.setItem("kitchen-theme", t); } catch {}
+};
 render();

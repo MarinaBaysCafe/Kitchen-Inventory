@@ -34,7 +34,7 @@ try {
       if (KEY !== key) return;
       const isMeta = id === "_meta", t = isMeta ? mine.metaT : mine.days[id]?.t;
       const data = isMeta
-        ? { catalog: mine.catalog, branch: mine.branch || "", t }
+        ? { catalog: mine.catalog, branch: mine.branch || "", branches: mine.branches || [], t }
         : { who: mine.days[id].who || "", items: mine.days[id].items, t };
       try {
         await F.setDoc(isMeta ? meta() : dayRef(id), { ...JSON.parse(JSON.stringify(data)), s: F.serverTimestamp() });
@@ -62,7 +62,7 @@ try {
     stops = [F.onSnapshot(meta(), snap => {
       const d = snap.data();
       if (d && d.t > (db.metaT || 0) && valid({ days: {}, catalog: d.catalog })) {
-        db.catalog = d.catalog; db.branch = d.branch; db.metaT = d.t; delete db.dirty._meta; persist(); refresh();
+        db.catalog = merge(d.catalog); db.branch = d.branch; db.branches = d.branches || db.branches; db.metaT = d.t; delete db.dirty._meta; persist(); refresh();
       }
       if (!snap.metadata.fromCache) { gotMeta = true; if (d) empty = false; start(); }
     }, fail),
@@ -84,7 +84,7 @@ try {
     try { guest = JSON.parse(localStorage.getItem(BASE)); } catch { return; }
     if (!guest || !valid(guest) || !Object.keys(guest.days).length) return;
     if (!confirm("Add the records already on this device to your account?")) return;
-    db.days = guest.days; db.catalog = merge(guest.catalog || defaults()); db.branch = guest.branch || "";
+    db.days = guest.days; db.catalog = merge(guest.catalog || defaults()); db.branch = guest.branch || ""; db.branches = guest.branches || [];
     saveAll(); render();
   }
 
