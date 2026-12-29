@@ -28,3 +28,9 @@ Pick a branch from the dropdown (**+ Add branch…** creates one). It labels the
 
 ## PDF
 **Save as PDF** downloads the whole inventory for the selected date on one Letter page, in two columns.
+
+## Install as an app
+Open the published https link (not the file on your computer).
+- Android (Chrome): menu ⋮ > Add to Home screen > Install.
+- iPhone or iPad (Safari): Share > Add to Home Screen.
+- Computer (Chrome or Edge): click the install icon in the address bar.

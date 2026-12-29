@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#17435a">
 <link rel="icon" href="icon-180.png">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Kitchen Inventory</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -78,5 +79,6 @@
 <script src="items.js"></script>
 <script src="app.js"></script>
 <script type="module" src="sync.js"></script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
 </body>
 </html>
