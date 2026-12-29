@@ -1,0 +1,29 @@
+:root{color-scheme:light dark;--bg:light-dark(#f7f5ef,#1b100c);--card:light-dark(#fff,#2a1b15);--ink:light-dark(#24140f,#f1efe8);--line:light-dark(#d8cdbd,#4d3a2f);--navy:#17435a;--tan:#9e7b53;--cream:#f1efe8;--bad:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:640px;padding:0 12px 24px;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+header{position:sticky;top:0;background:var(--bg);padding-top:8px;border-bottom:3px solid var(--ink)}
+h1{display:flex;align-items:center;gap:8px;font-size:1.3rem;margin:0 0 8px}
+h1 img{width:44px;height:44px;border-radius:10px}
+.bar{display:flex;gap:8px;margin-bottom:8px}
+input,button{font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+.bar input,.bar button{flex:1}
+#search{width:100%}
+.account{align-items:center;justify-content:space-between;font-size:.85rem}
+.account button{flex:none}
+#pdf{background:var(--navy);border-color:var(--navy);color:var(--cream);font-weight:700}
+:focus-visible{outline:2px solid var(--tan);outline-offset:1px}
+h2{font-size:.95rem;background:var(--tan);color:#24140f;border-radius:8px;padding:6px 10px;margin:14px 0 2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,52px) 44px;gap:5px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.row input{height:40px;padding:2px;text-align:center;font-size:16px;appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none}
+output{text-align:center;font-weight:700}
+.cols{border:0;text-align:center}
+.cols span{text-align:left;font-weight:700}
+.bad{color:var(--bad)}
+footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+[hidden]{display:none!important}
+.edit{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:5px;padding:3px 0}
+.edit.group{grid-template-columns:minmax(0,1fr) auto;margin-top:16px}
+.group input{background:var(--tan);color:#24140f;font-weight:700}
+select{font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:8px;min-width:0}
+main>button{margin-top:6px}
