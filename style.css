@@ -50,5 +50,14 @@ dialog::backdrop{background:#0008}
 #popForm label{display:grid;gap:4px}
 .actions{display:flex;gap:6px;justify-content:flex-end}
 #popDelete{margin-right:auto;color:var(--bad)}
+.pair{display:flex;gap:6px}
+.pair select,.pair input{flex:1}
+.row small{display:block;font-size:.75rem;opacity:.7}
+.edit{display:flex;align-items:center;gap:6px}
+.edit button{flex:1;min-width:0}
+.edit select{width:104px;padding:7px}
+#unitPop h3{margin:0 0 10px}
+#unitList{list-style:none;padding:0;max-height:45vh;overflow:auto}
+#unitList li{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
 :root[data-theme="light"]{color-scheme:light}
 :root[data-theme="dark"]{color-scheme:dark}

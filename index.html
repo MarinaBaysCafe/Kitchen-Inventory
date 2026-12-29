@@ -35,12 +35,19 @@
     <input id="addName" placeholder="New item name" aria-label="New item name" required autocomplete="off" enterkeyhint="done">
     <select id="addCat" aria-label="Category"></select>
     <input id="addNew" placeholder="New category name" aria-label="New category name" autocomplete="off">
+    <div class="pair"><select id="addUnit" aria-label="Unit"></select><button type="button" id="units">Manage units</button></div>
     <button class="primary">Add item</button>
     <p id="added" role="status"></p>
   </form>
   <div class="row cols" id="cols" aria-hidden="true"><span>Item</span><b>OI</b><b>IN</b><b>OUT</b><b>CI</b></div>
 </div>
 <main id="list"></main>
+<dialog id="unitPop" aria-labelledby="unitTitle">
+  <h3 id="unitTitle">Units</h3>
+  <form id="unitForm" class="pair"><input id="unitName" placeholder="New unit" aria-label="New unit" maxlength="15" required autocomplete="off"><button class="primary">Add</button></form>
+  <ul id="unitList"></ul>
+  <div class="actions"><button type="button" id="unitClose">Done</button></div>
+</dialog>
 <dialog id="pop" aria-labelledby="popTitle">
   <form id="popForm">
     <h3 id="popTitle"></h3>

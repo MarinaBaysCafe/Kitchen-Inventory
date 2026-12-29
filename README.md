@@ -20,6 +20,9 @@ To send one day to another user, use **Share record (JSON)**; they use **Open sh
 ## Edit items
 Tap **Edit list**. Add items with the form at the top (the category dropdown includes **+ Add new category…**). Tap an item or category to rename, move or delete it, then tap **Done editing**. Changes are saved on this device and included in backups. `items.js` is only the starting list.
 
+## Units
+In **Edit list**, pick a unit from the dropdown beside each item. **+ Add new unit…** creates one; **Manage units** adds or removes them. Units appear in the PDF, CSV and shared records.
+
 ## Branch and theme
 Pick a branch from the dropdown (**+ Add branch…** creates one). It labels the PDF, CSV and shared records; all branches share one set of counts. The theme (System default, Light, Dark) is remembered on each device.
 

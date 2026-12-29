@@ -84,7 +84,7 @@ function render() {
   if (editing) return renderEditor();
   for (const g of db.catalog.Kitchen) {
     const shown = g.items.filter(i => i.name.toLowerCase().includes(q));
-    if (shown.length) $("list").append(el("h2", { textContent: g.name }), ...shown.map(i => row(i.name, i.id, date)));
+    if (shown.length) $("list").append(el("h2", { textContent: g.name }), ...shown.map(i => row(i.name, i.id, date, i.unit)));
   }
   if (!$("list").children.length) $("list").textContent = q ? "No items match your search." : "No items yet. Tap Edit list to add some.";
 }
@@ -125,13 +125,58 @@ $("add").onsubmit = ev => {
   if (!name || ($("addCat").value === NEW && !$("addNew").value.trim())) return;
   const g = pickCat($("addCat"), $("addNew"));
   if (g.items.some(i => same(i.name, name))) return $("added").textContent = `"${name}" is already in ${g.name}.`;
-  g.items.push({ id: newId(), name });
+  const unit = $("addUnit").value;
+  g.items.push({ id: newId(), name, ...(unit && { unit }) });
   save();
   $("addName").value = $("addNew").value = "";
   paintCats($("addCat"), $("addNew"), g.name);
   render();
   $("added").textContent = `Added "${name}" to ${g.name}.`;
   $("addName").focus();
+};
+
+// Units are a shared list; each item may have one of them.
+const UNITS = ["pcs", "pack", "box", "kg", "g", "L", "ml", "can", "bottle", "sack", "tray", "bundle"];
+const units = () => db.units || UNITS;
+function addUnit(text) {
+  const name = (text || "").trim().slice(0, 15);
+  if (!name || name === NEW) return "";
+  const found = units().find(u => same(u, name));
+  if (!found) { db.units = [...units(), name]; save(); }
+  return found || name;
+}
+function paintUnit(select, want = select.value) {
+  const list = [...new Set([...units(), want].filter(u => u && u !== NEW))];
+  select.replaceChildren(el("option", { value: "", textContent: "No unit" }), ...list.map(u => el("option", { value: u, textContent: u })),
+    el("option", { value: NEW, textContent: "+ Add new unit…" }));
+  select.value = list.includes(want) ? want : "";
+  select.dataset.was = select.value;
+}
+// Calls done with the chosen unit, asking for its name first if it is a new one.
+function onUnit(select, done) {
+  select.onchange = () => {
+    const unit = select.value === NEW ? addUnit(prompt("New unit name")) || select.dataset.was : select.value;
+    paintUnit(select, unit); done(unit);
+  };
+}
+onUnit($("addUnit"), () => {});
+
+function paintUnitList() {
+  $("unitList").replaceChildren(...units().map(u => el("li", {}, el("span", { textContent: u }), button("Remove", () => {
+    const used = db.catalog.Kitchen.flatMap(g => g.items).filter(i => i.unit === u);
+    if (used.length && !confirm(`"${u}" is used by ${used.length} item(s). Remove it? Those items will have no unit.`)) return;
+    used.forEach(i => delete i.unit);
+    db.units = units().filter(x => x !== u);
+    if ($("addUnit").value === u) $("addUnit").value = "";
+    save(); paintUnitList(); render();
+  }, "Remove unit " + u))));
+}
+$("units").onclick = () => { paintUnitList(); $("unitPop").showModal(); };
+$("unitClose").onclick = () => $("unitPop").close();
+$("unitForm").onsubmit = ev => {
+  ev.preventDefault();
+  if (!addUnit($("unitName").value)) return;
+  $("unitName").value = ""; paintUnitList(); render();
 };
 
 // The pop-up edits an item (by id) or a category (by name). They are looked up again on save, in case sync changed the list.
@@ -192,16 +237,26 @@ $("popDelete").onclick = () => {
 // Edit mode is a plain list: tap a name to change it.
 function renderEditor() {
   paintCats($("addCat"), $("addNew"));
+  paintUnit($("addUnit"));
   for (const g of db.catalog.Kitchen) {
     $("list").append(el("h2", {}, button(g.name, () => openPop({ category: g.name }, g.name), "Edit category " + g.name)));
-    for (const item of g.items)
-      $("list").append(el("div", { className: "edit" }, button(item.name, () => openPop({ id: item.id }, item.name, g.name), "Edit " + item.name)));
+    for (const item of g.items) {
+      const unit = el("select");
+      unit.setAttribute("aria-label", "Unit for " + item.name);
+      paintUnit(unit, item.unit || "");
+      onUnit(unit, u => {
+        const found = findItem(item.id);
+        if (found) { if (u) found.item.unit = u; else delete found.item.unit; save(); }
+        render();
+      });
+      $("list").append(el("div", { className: "edit" }, button(item.name, () => openPop({ id: item.id }, item.name, g.name), "Edit " + item.name), unit));
+    }
   }
 }
 
-function row(name, key, date) {
+function row(name, key, date, unit) {
   const ci = el("output");
-  const box = el("div", { className: "row" }, el("span", { textContent: name })), inputs = {};
+  const box = el("div", { className: "row" }, el("span", { textContent: name }, ...(unit ? [el("small", { textContent: unit })] : []))), inputs = {};
   const paint = () => {
     const r = calc(key, date);
     inputs.oi.placeholder = r.prev;
@@ -211,7 +266,7 @@ function row(name, key, date) {
   for (const f of ["oi", "in", "out"]) {
     const field = inputs[f] = el("input", { type: "number", min: 0, step: "any", inputMode: "decimal", enterKeyHint: "next", value: db.days[date]?.items[key]?.[f] ?? "" });
     field.dataset.f = f;
-    field.setAttribute("aria-label", `${name} ${f.toUpperCase()}`);
+    field.setAttribute("aria-label", `${name} ${f.toUpperCase()}${unit ? " in " + unit : ""}`);
     field.onfocus = () => field.select();
     // Enter moves down the same column.
     field.onkeydown = ev => {
@@ -240,12 +295,12 @@ function download(name, text, type) {
 }
 $("csv").onclick = () => {
   const date = $("date").value, q = v => `"${String(v).replace(/"/g, '""').replace(/^[=+\-@](?!\d)/, "'$&")}"`;
-  const rows = [["Date", date, "Person in charge", $("who").value, "Branch", db.branch || ""], ["Area", "Category", "Item", "OI", "IN", "TOTAL", "OUT", "CI"]];
+  const rows = [["Date", date, "Person in charge", $("who").value, "Branch", db.branch || ""], ["Area", "Category", "Item", "Unit", "OI", "IN", "TOTAL", "OUT", "CI"]];
   for (const [a, groups] of Object.entries(db.catalog))
     for (const { name: g, items } of groups)
-      for (const { id, name: n } of items) {
+      for (const { id, name: n, unit = "" } of items) {
         const r = calc(id, date);
-        rows.push([a, g, n, has(r.e.oi) ? r.e.oi : r.prev, r.e.in ?? "", r.total, r.e.out ?? "", r.ci]);
+        rows.push([a, g, n, unit, has(r.e.oi) ? r.e.oi : r.prev, r.e.in ?? "", r.total, r.e.out ?? "", r.ci]);
       }
   download(`inventory-${date}.csv`, "\ufeff" + rows.map(r => r.map(q).join(",")).join("\r\n"), "text/csv");
 };
@@ -254,7 +309,7 @@ $("pdf").onclick = () => {
   const date = $("date").value, doc = new jspdf.jsPDF({ unit: "pt", format: "letter" });
   const rows = db.catalog.Kitchen.flatMap(g => [{ group: g.name }, ...g.items.map(i => {
     const r = calc(i.id, date);
-    return { group: g.name, cells: [i.name, has(r.e.oi) ? r.e.oi : r.prev, r.e.in ?? "", r.total, r.e.out ?? "", r.ci].map(String) };
+    return { group: g.name, cells: [i.name, i.unit || "", has(r.e.oi) ? r.e.oi : r.prev, r.e.in ?? "", r.total, r.e.out ?? "", r.ci].map(String) };
   })]);
   // Split where the taller column is shortest. A category cut in two gets its name repeated.
   let columns = [rows, []];
@@ -264,7 +319,7 @@ $("pdf").onclick = () => {
     if (Math.max(k, right.length) < Math.max(columns[0].length, columns[1].length)) columns = [rows.slice(0, k), right];
   }
   const M = 24, TOP = 58, GAP = 12, W = (612 - 2 * M - GAP) / 2;
-  const widths = [W - 5 * 27, 27, 27, 27, 27, 27];
+  const widths = [W - 6 * 27, 27, 27, 27, 27, 27, 27];
   const h = Math.min(14, (792 - TOP - M) / (Math.max(columns[0].length, columns[1].length) + 1));
   const size = Math.min(9, h * .75);
   // Draws one bordered cell, shrinking text that is too wide for it.
@@ -283,7 +338,7 @@ $("pdf").onclick = () => {
     if (!list.length) return;
     const left = M + c * (W + GAP);
     let x = left, y = TOP;
-    ["Item", "OI", "IN", "TOTAL", "OUT", "CI"].forEach((t, i) => {
+    ["Item", "Unit", "OI", "IN", "TOTAL", "OUT", "CI"].forEach((t, i) => {
       cell(t, x, y, widths[i], { fill: [23, 67, 90], color: [255, 255, 255], bold: true, center: i > 0 }); x += widths[i];
     });
     for (const row of list) {
@@ -297,9 +352,9 @@ $("pdf").onclick = () => {
 $("share").onclick = () => {
   const date = $("date").value, items = [];
   for (const g of db.catalog.Kitchen)
-    for (const { id, name } of g.items) {
+    for (const { id, name, unit } of g.items) {
       const r = calc(id, date);
-      if (r.ci !== "") items.push({ id, name, category: g.name, oi: +r.total - +(r.e.in || 0), in: r.e.in, out: r.e.out });
+      if (r.ci !== "") items.push({ id, name, unit, category: g.name, oi: +r.total - +(r.e.in || 0), in: r.e.in, out: r.e.out });
     }
   if (!items.length) return alert("No counts to share for this date.");
   download(`kitchen-record-${date}.json`, JSON.stringify({ type: "kitchen-record", date, branch: db.branch || "", who: $("who").value, items }), "application/json");
@@ -312,11 +367,11 @@ $("open").onchange = async ev => {
     if (r.type !== "kitchen-record" || !/^\d{4}-\d\d-\d\d$/.test(r.date) || !r.items.every(i => /^(Kitchen|Stockroom)\|/.test(i.id) && typeof i.name === "string" && typeof i.category === "string" && [i.oi, i.in, i.out].every(num))) throw 0;
     if (!confirm(`Add the ${r.date} record from ${r.who || "unknown"} (${r.branch || "no branch"}) to your records? It replaces your counts for that date.`)) return;
     const groups = db.catalog.Kitchen, day = { who: String(r.who || ""), items: {} };
-    for (const { id, name, category, ...e } of r.items) {
+    for (const { id, name, unit, category, ...e } of r.items) {
       if (!groups.some(g => g.items.some(i => i.id === id))) {
         let g = groups.find(x => x.name === category);
         if (!g) groups.push(g = { name: category, v: 3, items: [] });
-        g.items.push({ id, name });
+        g.items.push({ id, name, ...(typeof unit === "string" && unit && { unit: addUnit(unit) }) });
       }
       day.items[id] = JSON.parse(JSON.stringify(e));
     }
